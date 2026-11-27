@@ -28,6 +28,7 @@
   .grid img{width:100%;height:180px;object-fit:contain;border-radius:8px;cursor:zoom-in;background:#eee}
   #lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
   #lb img{max-width:94vw;max-height:94vh}
+  .wish a{color:#1565c0;word-break:break-all}
   .hide{display:none!important}
   .top{display:flex;justify-content:space-between;align-items:center}
   .muted{color:var(--muted);font-size:.85rem}
@@ -203,10 +204,18 @@ function show(v){
   $('admin').classList.toggle('hide', !v.isAdmin);
   if (v.target) reveal(v); else { $('drawBox').classList.remove('hide'); $('result').classList.add('hide'); }
 }
+// escape everything first, then turn http(s) links (and www.) into clickable ones
+function linkify(t){
+  const esc = String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return esc.replace(/((?:https?:\/\/|www\.)[^\s<]+[^\s<.,;:!?)\]'"])/gi, m => {
+    const href = /^www\./i.test(m) ? 'https://'+m : m;
+    return `<a href="${href}" target="_blank" rel="noopener noreferrer">${m}</a>`;
+  });
+}
 function reveal(v){
   $('drawBox').classList.add('hide'); $('result').classList.remove('hide');
   $('target').textContent = v.target; $('tName').textContent = v.target;
-  $('tWish').textContent = v.targetWishlist || `${v.target} hasn't added a wishlist yet. Check back later!`;
+  if (v.targetWishlist) $('tWish').innerHTML = linkify(v.targetWishlist); else $('tWish').textContent = `${v.target} hasn't added a wishlist yet. Check back later!`;
   const pics = memes[v.target] || [];
   $('photoCount').textContent = pics.length ? `${pics.length} photo${pics.length>1?'s':''}` : 'No photos found.';
   $('grid').innerHTML = pics.map(f=>`<img loading="lazy" src="memes/${encodeURIComponent(f)}" alt="">`).join('');
