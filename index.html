@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monee Secret Santa</title>
+<style>
+  :root{--bg:#0f2a1d;--card:#fff;--ink:#222;--red:#c62828;--green:#1b5e20;--gold:#f9a825;--muted:#777}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:system-ui,Segoe UI,sans-serif;color:var(--ink);
+    background:radial-gradient(circle at top,#1d4d33,var(--bg));padding:24px 16px}
+  h1{color:#fff;text-align:center;margin:0 0 4px;font-size:2rem}
+  .sub{color:#cfe8d8;text-align:center;margin:0 0 20px}
+  .card{background:var(--card);max-width:560px;margin:0 auto 16px;border-radius:14px;padding:22px;box-shadow:0 6px 24px #0005}
+  .wide{max-width:900px}
+  input,textarea{width:100%;padding:12px;font:inherit;border:2px solid #ddd;border-radius:8px}
+  input:focus,textarea:focus{outline:none;border-color:var(--green)}
+  textarea{min-height:100px;resize:vertical}
+  button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:12px 18px;cursor:pointer;background:var(--red);color:#fff;margin-top:10px}
+  button:hover{filter:brightness(1.1)} button.sec{background:#eee;color:#333}
+  button.big{width:100%;font-size:1.3rem;padding:18px;background:var(--green)}
+  .err{color:var(--red);min-height:1.2em;margin:8px 0 0}
+  .ok{color:var(--green);font-size:.9rem}
+  .reveal{text-align:center}
+  .reveal .name{font-size:2.6rem;font-weight:800;color:var(--red);margin:6px 0;text-transform:capitalize}
+  .wish{background:#fff8e1;border-left:4px solid var(--gold);padding:12px;border-radius:6px;white-space:pre-wrap;text-align:left}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:12px}
+  .grid img{width:100%;height:180px;object-fit:contain;border-radius:8px;cursor:zoom-in;background:#eee}
+  #lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+  #lb img{max-width:94vw;max-height:94vh}
+  .hide{display:none!important}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .muted{color:var(--muted);font-size:.85rem}
+  .banner{background:var(--gold);color:#000;text-align:center;padding:6px;border-radius:8px;max-width:560px;margin:0 auto 12px;font-size:.85rem}
+  h2{margin:0 0 8px}
+  .faces{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+  .face{border:3px solid transparent;border-radius:12px;padding:6px;text-align:center;cursor:pointer;background:#f5f5f5}
+  .face:hover{border-color:var(--gold)} .face.sel{border-color:var(--red);background:#ffebee}
+  .face img,.face .av{width:100%;aspect-ratio:1;object-fit:contain;background:#e8e8e8;border-radius:8px;display:block}
+  .face .av{display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:800;color:#fff;background:var(--green)}
+  .face b{display:block;margin-top:4px;text-transform:capitalize;font-size:.95rem}
+  .face small{color:var(--muted);font-size:.7rem}
+</style>
+</head>
+<body>
+<h1>🎅 Monee Secret Santa 🎁</h1>
+<p class="sub">Shh… it's a secret</p>
+<div id="banner" class="banner hide">Test mode: data is stored only in this browser.</div>
+
+<!-- 1. password gate -->
+<div id="gate" class="card">
+  <h2>🔒 Password please</h2>
+  <input id="pw" type="text" autofocus placeholder="Enter the password" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc">
+  <button id="pwBtn">Enter</button>
+  <div class="err" id="pwErr"></div>
+</div>
+
+<!-- 2. sign in -->
+<div id="login" class="card hide">
+  <h2>Who are you?</h2>
+  <div class="muted">Tap your face.</div>
+  <div class="faces" id="faces"></div>
+  <div id="pwBox" class="hide">
+    <div id="pwMsg" style="font-weight:600;margin-bottom:8px"></div>
+    <input id="upw" type="password" placeholder="Your password" autocomplete="off">
+    <input id="upw2" type="password" placeholder="Confirm password" autocomplete="off" class="hide" style="margin-top:8px">
+    <button id="nmBtn">Sign in</button>
+  </div>
+  <div class="err" id="nmErr"></div>
+</div>
+
+<!-- 3. main -->
+<div id="main" class="hide">
+  <div class="card">
+    <div class="top"><h2>Hi <span id="me" style="text-transform:capitalize"></span> 👋</h2>
+      <button class="sec" id="out" style="margin:0">Sign out</button></div>
+    <div id="drawBox">
+      <p>Ready to find out who you're Santa for?</p>
+      <button class="big" id="drawBtn">🎁 Draw my name</button>
+      <div class="err" id="drawErr"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📝 My wishlist</h2>
+    <p class="muted">Your Secret Santa will see this. You can update it any time.</p>
+    <textarea id="wl" placeholder="e.g. snacks, a mug, anything cat-themed…"></textarea>
+    <button id="wlBtn">Save wishlist</button> <span class="ok" id="wlOk"></span>
+  </div>
+
+  <div class="card hide" id="admin">
+    <h2>🛠 Admin</h2>
+    <p class="muted">Throws away every Santa assignment and makes a brand-new list. Everyone will need to draw again. Passwords and wishlists are kept.</p>
+    <button id="resetDraw">Reset the draw</button> <span class="ok" id="adminMsg"></span>
+  </div>
+
+  <div class="card wide hide" id="result">
+    <div class="reveal">
+      <div class="muted">You are Secret Santa for</div>
+      <div class="name" id="target"></div>
+    </div>
+    <h2>🎄 Their wishlist</h2>
+    <div class="wish" id="tWish"></div>
+    <h2 style="margin-top:18px">📸 Photos of <span id="tName" style="text-transform:capitalize"></span></h2>
+    <div class="muted" id="photoCount"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+
+<div id="lb"><img alt=""></div>
+<p class="muted" style="text-align:center;color:#9bbfa9"><a href="#" id="resetLnk" class="hide" style="color:#9bbfa9">reset (test mode)</a></p>
+
+<script src="memes.js"></script>
+<script>
+const PASSWORD_TEST = 'merryxmasmonee';           // only used in file:// test mode; the server checks its own copy
+const PEOPLE = ['maegan','rongsi','estella','shannon','zhengwei','elisha','rachel','xinyi','justin'];
+const $ = id => document.getElementById(id);
+const norm = n => { n = String(n||'').trim().toLowerCase(); return PEOPLE.includes(n) ? n : null; };
+let pw = '', me = '', memes = {}, testMode = false;
+
+/* ---------- API: real server, or browser-local fallback for testing ---------- */
+const sha = async t => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ss:'+t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); } catch { return 'p:'+t; } };
+const local = {
+  get s(){ try { const v = JSON.parse(localStorage.ss_state); v.users = v.users||{}; return v } catch { return {draws:{},wishlists:{},users:{}} } },
+  set s(v){ localStorage.ss_state = JSON.stringify(v) },
+  view(me){ const s=this.s, t=s.draws[me]||null;
+    return {isAdmin:me==='maegan', myWishlist:s.wishlists[me]||'', target:t, targetWishlist:t?(s.wishlists[t]||''):''}; },
+  draw(me){ const s=this.s; if(!s.draws[me]){
+      const taken=new Set(Object.values(s.draws)), givers=PEOPLE.filter(p=>!s.draws[p]);
+      let opts=PEOPLE.filter(p=>p!==me&&!taken.has(p));
+      if(givers.length===2){ const other=givers.find(g=>g!==me);
+        opts=opts.filter(o=>PEOPLE.some(r=>!taken.has(r)&&r!==o&&r!==other)); }
+      if(!opts.length) throw new Error('No valid names left - reset.');
+      s.draws[me]=opts[Math.floor(Math.random()*opts.length)]; this.s=s; }
+    return this.view(me); },
+  reset(){ const s=this.s; s.draws={}; this.s=s; },
+  wish(me,text){ const s=this.s; s.wishlists[me]=text.slice(0,2000); this.s=s; return this.view(me); }
+};
+async function call(path, data){
+  if (!testMode){
+    const r = await fetch('/api/'+path, {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({password:pw, ...data})});
+    const j = await r.json(); if(!r.ok) throw new Error(j.error||'Error'); return j;
+  }
+  if (pw !== PASSWORD_TEST) throw new Error('Wrong password');
+  if (path==='login' || path==='people') return {ok:true, people:PEOPLE, registered:Object.keys(local.s.users)};
+  const n = norm(data.name); if(!n) throw new Error('Unknown name.');
+  const s = local.s;
+  if (path==='register'){
+    if (s.users[n]) throw new Error('A password has already been created for this person and cannot be changed.');
+    if (String(data.upw||'').length<4) throw new Error('Password must be at least 4 characters.');
+    s.users[n] = await sha(data.upw); local.s = s; return local.view(n);
+  }
+  if (s.users[n] !== await sha(data.upw)) throw new Error('Wrong password.');
+  if (path==='state') return local.view(n);
+  if (path==='draw') return local.draw(n);
+  if (path==='admin-reset'){ if(n!=='maegan') throw new Error('Admin only.'); local.reset(); return local.view(n); }
+  if (path==='wishlist') return local.wish(n, data.text||'');
+}
+
+/* ---------- flow ---------- */
+let registered = [], upw = '';
+const pick = a => a[Math.floor(Math.random()*a.length)];
+function renderFaces(){
+  $('faces').innerHTML = PEOPLE.map(n => {
+    let solo = (window.SOLO||{})[n]||[]; if (!solo.length) solo = memes[n]||[];  // no solo shot: any photo of them
+    const img = solo.length ? `<img src="memes/${encodeURIComponent(pick(solo))}" alt="${n}">` : `<div class="av">${n[0].toUpperCase()}</div>`;
+    return `<div class="face${n===me?' sel':''}" data-n="${n}">${img}<b>${n}</b><small>${registered.includes(n)?'&nbsp;':'new'}</small></div>`;
+  }).join('');
+}
+function pickFace(n){
+  me = n; $('nmErr').textContent=''; $('upw').value=''; $('upw2').value='';
+  document.querySelectorAll('.face').forEach(f => f.classList.toggle('sel', f.dataset.n===n));
+  const isNew = !registered.includes(n);
+  $('pwBox').classList.remove('hide'); $('upw2').classList.toggle('hide', !isNew);
+  $('pwMsg').innerHTML = isNew
+    ? `Hi <span style="text-transform:capitalize">${n}</span>! Create a password. ⚠️ It <u>cannot be changed</u> and stops others seeing who your Santa is.`
+    : `Welcome back <span style="text-transform:capitalize">${n}</span>. Enter your password.`;
+  $('nmBtn').textContent = isNew ? 'Create password & sign in' : 'Sign in';
+  $('upw').focus();
+}
+async function enter(){
+  $('pwErr').textContent='';
+  pw = $('pw').value;
+  try { const r = await call('login', {}); sessionStorage.ss_pw = pw; registered = r.registered || [];
+        $('gate').classList.add('hide'); $('login').classList.remove('hide'); renderFaces(); }
+  catch(e){ $('pwErr').textContent = e.message === 'Wrong password' ? 'Wrong password 🎅' : e.message; }
+}
+async function signIn(){
+  $('nmErr').textContent='';
+  if (!me) return;
+  try {
+    const isNew = !registered.includes(me), pass = $('upw').value;
+    if (isNew && pass !== $('upw2').value) throw new Error("Passwords don't match.");
+    const v = await call(isNew ? 'register' : 'state', {name:me, upw:pass});
+    upw = pass; show(v);
+  } catch(e){ $('nmErr').textContent = e.message; }
+}
+function show(v){
+  $('login').classList.add('hide'); $('main').classList.remove('hide');
+  $('me').textContent = me; $('wl').value = v.myWishlist || '';
+  $('admin').classList.toggle('hide', !v.isAdmin);
+  if (v.target) reveal(v); else { $('drawBox').classList.remove('hide'); $('result').classList.add('hide'); }
+}
+function reveal(v){
+  $('drawBox').classList.add('hide'); $('result').classList.remove('hide');
+  $('target').textContent = v.target; $('tName').textContent = v.target;
+  $('tWish').textContent = v.targetWishlist || `${v.target} hasn't added a wishlist yet. Check back later!`;
+  const pics = memes[v.target] || [];
+  $('photoCount').textContent = pics.length ? `${pics.length} photo${pics.length>1?'s':''}` : 'No photos found.';
+  $('grid').innerHTML = pics.map(f=>`<img loading="lazy" src="memes/${encodeURIComponent(f)}" alt="">`).join('');
+}
+async function doDraw(){
+  $('drawErr').textContent='';
+  try { const v = await call('draw', {name:me, upw}); reveal(v); window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}); }
+  catch(e){ $('drawErr').textContent = e.message; }
+}
+async function saveWish(){
+  try { await call('wishlist', {name:me, upw, text:$('wl').value}); $('wlOk').textContent='Saved ✓';
+        setTimeout(()=>$('wlOk').textContent='',2000); }
+  catch(e){ $('wlOk').textContent = e.message; }
+}
+
+$('pwBtn').onclick = enter;  $('pw').onkeydown = e => { if (e.key==='Enter') enter(); };
+$('nmBtn').onclick = signIn; $('upw').onkeydown = $('upw2').onkeydown = e => { if (e.key==='Enter') signIn(); };
+$('faces').onclick = e => { const f = e.target.closest('.face'); if (f) pickFace(f.dataset.n); };
+$('resetDraw').onclick = async () => {
+  if (!confirm('Reset the draw? Every Santa assignment will be replaced and everyone must draw again.')) return;
+  try { const v = await call('admin-reset', {name:me, upw}); show(v); $('adminMsg').textContent = 'Draw reset ✓'; }
+  catch(e){ $('adminMsg').textContent = e.message; }
+};
+$('drawBtn').onclick = doDraw; $('wlBtn').onclick = saveWish;
+$('out').onclick = async () => { me=''; upw=''; $('pwBox').classList.add('hide'); $('main').classList.add('hide'); $('login').classList.remove('hide');
+  try { registered = (await call('people',{})).registered || registered; } catch {} renderFaces(); };
+$('grid').onclick = e => { if(e.target.tagName==='IMG'){ $('lb').firstElementChild.src=e.target.src; $('lb').style.display='flex'; } };
+$('lb').onclick = () => $('lb').style.display='none';
+$('resetLnk').onclick = e => { e.preventDefault(); if(confirm('Wipe all test draws & wishlists?')){ localStorage.removeItem('ss_state'); location.reload(); } };
+
+(async () => {
+  try { const r = await fetch('/api/people'); testMode = !r.headers.get('content-type')?.includes('json') && r.status !== 401; }
+  catch { testMode = true; }
+  if (location.protocol === 'file:') testMode = true;
+  if (testMode){ $('banner').classList.remove('hide'); $('resetLnk').classList.remove('hide'); }
+  memes = window.MEMES || {};
+  if (!Object.keys(memes).length) { try { memes = await (await fetch('memes.json')).json(); } catch {} }
+  if (sessionStorage.ss_pw){ $('pw').value = sessionStorage.ss_pw; enter(); }
+})();
+</script>
+</body>
+</html>
