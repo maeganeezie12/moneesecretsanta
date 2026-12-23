@@ -42,6 +42,10 @@
   .face .av{display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:800;color:#fff;background:var(--green)}
   .face b{display:block;margin-top:4px;text-transform:capitalize;font-size:.95rem}
   .face small{color:var(--muted);font-size:.7rem}
+  .mission{background:#fff3e0;border:2px dashed var(--red);border-radius:12px;padding:14px;margin-top:6px}
+  .mission h3{margin:0 0 6px;color:var(--red)}
+  .mission .when{display:inline-block;font-size:.75rem;font-weight:700;background:var(--red);color:#fff;border-radius:10px;padding:2px 10px;margin-bottom:8px}
+  .mission .when.ex{background:var(--green)}
 </style>
 </head>
 <body>
@@ -107,12 +111,23 @@
     <div class="muted" id="photoCount"></div>
     <div class="grid" id="grid"></div>
   </div>
+
+  <div class="card hide" id="missionCard">
+    <h2>🕵️ Your secret mission</h2>
+    <p class="muted">Do this quietly. Your santee will try to guess who you are at the reveal. If they spot you, you lose! Don't tell anyone.</p>
+    <div class="mission">
+      <span class="when" id="mWhen"></span>
+      <h3 id="mTitle"></h3>
+      <div id="mText"></div>
+    </div>
+  </div>
 </div>
 
 <div id="lb"><img alt=""></div>
 <p class="muted" style="text-align:center;color:#9bbfa9"><a href="#" id="resetLnk" class="hide" style="color:#9bbfa9">reset (test mode)</a></p>
 
 <script src="memes.js"></script>
+<script src="missions.js"></script>
 <script>
 const PASSWORD_TEST = 'merryxmasmonee';           // only used in file:// test mode; the server checks its own copy
 const PEOPLE = ['maegan','rongsi','estella','shannon','zhengwei','elisha','rachel','xinyi','justin'];
@@ -127,7 +142,10 @@ const local = {
   get s(){ try { const v = JSON.parse(localStorage.ss_state); v.users = v.users||{}; return v } catch { return {draws:{},wishlists:{},users:{}} } },
   set s(v){ localStorage.ss_state = JSON.stringify(v) },
   view(me){ const s=this.s, t=s.draws[me]||null;
-    return {isAdmin:me==='maegan', myWishlist:s.wishlists[me]||'', target:t, targetWishlist:t?(s.wishlists[t]||''):''}; },
+    if(!s.missions){ const ids=window.MISSIONS.map(m=>m.id).sort(()=>Math.random()-.5);   // one random mission each
+      s.missions=Object.fromEntries(PEOPLE.map((p,i)=>[p,ids[i]])); this.s=s; }
+    return {isAdmin:me==='maegan', myWishlist:s.wishlists[me]||'', target:t, targetWishlist:t?(s.wishlists[t]||''):'',
+      mission:t?(window.MISSIONS.find(m=>m.id===s.missions[me])||null):null}; },
   draw(me){ const s=this.s; if(!s.draws[me]){
       const taken=new Set(Object.values(s.draws)), givers=PEOPLE.filter(p=>!s.draws[p]);
       let opts=PEOPLE.filter(p=>p!==me&&!taken.has(p));
@@ -136,7 +154,7 @@ const local = {
       if(!opts.length) throw new Error('No valid names left - reset.');
       s.draws[me]=opts[Math.floor(Math.random()*opts.length)]; this.s=s; }
     return this.view(me); },
-  reset(){ const s=this.s; s.draws={}; this.s=s; },
+  reset(){ const s=this.s; s.draws={}; this.s=s; /* missions are kept: they never change */ },
   wish(me,text){ const s=this.s; s.wishlists[me]=text.slice(0,2000); this.s=s; return this.view(me); }
 };
 async function call(path, data){
@@ -203,7 +221,7 @@ function show(v){
   $('login').classList.add('hide'); $('main').classList.remove('hide');
   $('me').textContent = me; $('wl').value = v.myWishlist || '';
   $('admin').classList.toggle('hide', !v.isAdmin);
-  if (v.target) reveal(v); else { $('drawBox').classList.remove('hide'); $('result').classList.add('hide'); }
+  if (v.target) reveal(v); else { $('drawBox').classList.remove('hide'); $('result').classList.add('hide'); $('missionCard').classList.add('hide'); }
 }
 // escape everything first, then turn http(s) links (and www.) into clickable ones
 function linkify(t){
@@ -221,6 +239,9 @@ function reveal(v){
   const pics = memes[v.target] || [];
   $('photoCount').textContent = pics.length ? `${pics.length} photo${pics.length>1?'s':''}` : 'No photos found.';
   $('grid').innerHTML = pics.map(f=>`<img loading="lazy" src="memes/${encodeURIComponent(f)}" alt="">`).join('');
+  const m = v.mission; $('missionCard').classList.toggle('hide', !m);
+  if (m){ $('mTitle').textContent = m.title; $('mText').textContent = m.text;
+    const w = $('mWhen'); w.textContent = m.when==='exchange' ? '🎁 During the gift exchange only' : '☀️ During the morning'; w.classList.toggle('ex', m.when==='exchange'); }
 }
 async function doDraw(){
   $('drawErr').textContent='';

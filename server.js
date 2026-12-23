@@ -8,6 +8,7 @@ const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const PEOPLE = ['maegan','rongsi','estella','shannon','zhengwei','elisha','rachel','xinyi','justin'];
+const MISSIONS = require('./missions.js');
 const MIME = { '.html':'text/html; charset=utf-8', '.json':'application/json', '.js':'text/javascript', '.png':'image/png',
   '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.gif':'image/gif', '.webp':'image/webp' };
 
@@ -48,6 +49,18 @@ function ensureAssignments() {
 }
 ensureAssignments();
 
+// Each person gets a different reveal-day mission, generated ONCE and saved. It never changes:
+// not on restart, not on draw reset, not on full reset (state.missions is carried over below).
+function ensureMissions() {
+  const m = state.missions;
+  if (m && PEOPLE.every(p => MISSIONS.some(x => x.id === m[p])) && new Set(Object.values(m)).size === PEOPLE.length) return;
+  const ids = MISSIONS.map(x => x.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  state.missions = Object.fromEntries(PEOPLE.map((p, i) => [p, ids[i]]));
+  save();
+}
+ensureMissions();
+
 function draw(me) {
   if (!state.draws[me]) { state.draws[me] = state.assignments[me]; save(); }
   return state.draws[me];
@@ -56,7 +69,8 @@ function draw(me) {
 function view(me) {
   const t = state.draws[me] || null;
   return { isAdmin: me === ADMIN, people: PEOPLE, drawnCount: Object.keys(state.draws).length,
-    myWishlist: state.wishlists[me] || '', target: t, targetWishlist: t ? (state.wishlists[t] || '') : '' };
+    myWishlist: state.wishlists[me] || '', target: t, targetWishlist: t ? (state.wishlists[t] || '') : '',
+    mission: t ? (MISSIONS.find(x => x.id === state.missions[me]) || null) : null };
 }
 
 function body(req) {
@@ -72,7 +86,7 @@ http.createServer(async (req, res) => {
       const b = req.method === 'POST' ? await body(req) : Object.fromEntries(url.searchParams);
       if (url.pathname === '/api/reset') {
         if (!ADMIN_KEY || b.key !== ADMIN_KEY) return send(res, 403, { error: 'Forbidden' });
-        state = { draws: {}, wishlists: b.keepWishlists ? state.wishlists : {}, users: b.keepUsers ? state.users : {} }; ensureAssignments(); return send(res, 200, { ok: true });
+        state = { draws: {}, wishlists: b.keepWishlists ? state.wishlists : {}, users: b.keepUsers ? state.users : {}, missions: state.missions }; ensureAssignments(); ensureMissions(); return send(res, 200, { ok: true });
       }
       if (url.pathname === '/api/login') return send(res, b.password === PASSWORD ? 200 : 401, b.password === PASSWORD ? { ok: true, people: PEOPLE, registered: Object.keys(state.users) } : { error: 'Wrong password' });
       if (b.password !== PASSWORD) return send(res, 401, { error: 'Wrong password' });
@@ -92,7 +106,7 @@ http.createServer(async (req, res) => {
       try { checkUser(me, b.upw); } catch (e) { return send(res, 401, { error: e.message }); }
       if (url.pathname === '/api/admin-reset' && req.method === 'POST') {
         if (me !== ADMIN) return send(res, 403, { error: 'Admin only.' });
-        state.draws = {}; state.assignments = null; ensureAssignments(); return send(res, 200, view(me));
+        state.draws = {}; state.assignments = null; ensureAssignments(); ensureMissions(); return send(res, 200, view(me));
       }
       if (url.pathname === '/api/state') return send(res, 200, view(me));
       if (url.pathname === '/api/draw' && req.method === 'POST') { draw(me); return send(res, 200, view(me)); }
@@ -104,7 +118,7 @@ http.createServer(async (req, res) => {
   }
   // static files (only index.html, memes.json, memes/*)
   let p = decodeURIComponent(url.pathname); if (p === '/') p = '/index.html';
-  const ok = p === '/index.html' || p === '/memes.json' || p === '/memes.js' || /^\/memes\/[^/]+$/.test(p);
+  const ok = p === '/index.html' || p === '/memes.json' || p === '/memes.js' || p === '/missions.js' || /^\/memes\/[^/]+$/.test(p);
   const file = path.join(__dirname, p);
   if (!ok || !file.startsWith(__dirname) || !fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
